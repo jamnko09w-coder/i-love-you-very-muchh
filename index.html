@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>BlindBuy - คุยกันดีกว่าเดิม</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+  <style>
+    :root {
+      --pink: #ff4d88;
+      --dark-pink: #d81b60;
+      --bg: #ffffff;
+      --light: #fff0f5;
+      --gray: #f8f9fa;
+      --text: #2c3e50;
+    }
+    * { margin:0; padding:0; box-sizing:border-box; font-family: 'Segoe UI', sans-serif; }
+    body { background: var(--gray); color: var(--text); padding-bottom: 110px; }
+
+    .status {
+      position: fixed;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: white;
+      padding: 12px 28px;
+      border-radius: 50px;
+      font-weight: 600;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.18);
+      z-index: 1000;
+      text-align: center;
+      max-width: 90%;
+      font-size: 1rem;
+    }
+
+    .header {
+      height: 180px;
+      background: linear-gradient(135deg, var(--pink), var(--dark-pink));
+      color: white;
+      text-align: center;
+      padding-top: 60px;
+    }
+    .header h1 {
+      font-size: 2.8rem;
+      text-shadow: 2px 2px 10px rgba(0,0,0,0.45);
+    }
+
+    .grid-section {
+      padding: 20px 15px;
+      background: var(--bg);
+      margin-top: 10px;
+    }
+    .grid-title {
+      font-size: 1.45rem;
+      margin-bottom: 18px;
+      color: var(--dark-pink);
+      text-align: center;
+      font-weight: 600;
+    }
+    .grid-items {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+    }
+    .grid-item {
+      background: var(--light);
+      border-radius: 16px;
+      padding: 14px 8px;
+      text-align: center;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.08);
+      transition: transform 0.2s;
+    }
+    .grid-item:hover { transform: scale(1.05); }
+    .grid-item img { width: 54px; height: 54px; object-fit: contain; margin-bottom: 10px; }
+    .grid-item span { font-size: 0.88rem; font-weight: 600; }
+
+    .results {
+      padding: 20px 15px;
+    }
+    .product {
+      background: white;
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 18px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+      display: flex;
+      gap: 14px;
+    }
+    .product img { width: 100px; height: 100px; object-fit: contain; border-radius: 10px; }
+    .product-info { flex: 1; }
+    .product-info h4 { margin-bottom: 8px; font-size: 1.1rem; }
+
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0; right: 0;
+      background: white;
+      display: flex;
+      justify-content: space-around;
+      padding: 12px 0;
+      box-shadow: 0 -5px 18px rgba(0,0,0,0.12);
+      z-index: 999;
+    }
+    .nav-item { text-align: center; font-size: 0.82rem; color: var(--text); }
+    .nav-item i { font-size: 2rem; color: var(--pink); margin-bottom: 4px; }
+  </style>
+</head>
+<body>
+
+  <div id="status" class="status">กำลังเริ่ม... กรุณาอนุญาตไมค์ด้วยนะคะ</div>
+
+  <header class="header">
+    <h1>BlindBuy</h1>
+  </header>
+
+  <!-- หมวดหมู่ยอดนิยม (กลับมาแบบสวย ๆ) -->
+  <section class="grid-section">
+    <h3 class="grid-title">หมวดหมู่ยอดนิยม</h3>
+    <div class="grid-items">
+      <div class="grid-item">
+        <img src="https://img.icons8.com/color/96/water-bottle.png" alt="">
+        <span>เครื่องดื่ม</span>
+      </div>
+      <div class="grid-item">
+        <img src="https://img.icons8.com/color/96/snacks.png" alt="">
+        <span>ขนม</span>
+      </div>
+      <div class="grid-item">
+        <img src="https://img.icons8.com/color/96/shopping-basket.png" alt="">
+        <span>ของใช้</span>
+      </div>
+      <div class="grid-item">
+        <img src="https://img.icons8.com/color/96/discount.png" alt="">
+        <span>โปรโมชั่น</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ผลการค้นหา -->
+  <div class="results">
+    <h3 id="resultTitle">ผลการค้นหา</h3>
+    <div id="products"></div>
+  </div>
+
+  <nav class="bottom-nav">
+    <div class="nav-item"><i class="fas fa-home"></i><div>หน้าหลัก</div></div>
+    <div class="nav-item"><i class="fas fa-microphone"></i><div>พูดสั่ง</div></div>
+    <div class="nav-item"><i class="fas fa-shopping-cart"></i><div>ตะกร้า (<span id="cartCount">0</span>)</div></div>
+  </nav>
+
+  <script>
+    const status = document.getElementById('status');
+    const productsDiv = document.getElementById('products');
+    const resultTitle = document.getElementById('resultTitle');
+    const cartCount = document.getElementById('cartCount');
+
+    let cart = JSON.parse(localStorage.getItem('blindbuy_cart')) || [];
+    let lastProducts = [];
+
+    function updateCart() {
+      cartCount.textContent = cart.length;
+      localStorage.setItem('blindbuy_cart', JSON.stringify(cart));
+    }
+    updateCart();
+
+    function speak(text) {
+      if ('speechSynthesis' in window) {
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = 'th-TH';
+        u.rate = 0.88;
+        u.pitch = 1.08;
+        speechSynthesis.speak(u);
+      }
+    }
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition;
+
+    if (SpeechRecognition) {
+      recognition = new SpeechRecognition();
+      recognition.lang = 'th-TH';
+      recognition.continuous = true;
+      recognition.interimResults = false;
+
+      recognition.onstart = () => status.textContent = 'กำลังฟังอยู่ค่ะ... พูดเลยนะคะ';
+      recognition.onend = () => setTimeout(() => recognition.start(), 600);
+      recognition.onerror = (e) => {
+        status.textContent = 'มีปัญหานิดหน่อย ลองพูดใหม่หรือตรวจไมค์นะคะ';
+      };
+
+      recognition.onresult = (event) => {
+        const cmd = event.results[event.results.length - 1][0].transcript.trim().toLowerCase();
+        status.textContent = 'คุณพูด: ' + cmd;
+        handleCommand(cmd);
+      };
+
+      window.addEventListener('load', () => {
+        speak('สวัสดีค่ะ วันนี้อยากได้อะไรกันคะ? พูดชื่อสินค้าหรือหมวดหมู่ได้เลยนะคะ เช่น ขนม เครื่องดื่ม ของใช้ โปรโมชั่น หรือพูดว่าสรุปตะกร้า สั่งซื้อ ยกเลิก ก็ได้ค่ะ');
+        setTimeout(() => recognition.start(), 3000);
+      });
+    } else {
+      status.textContent = 'เบราว์เซอร์ไม่รองรับการพูดค่ะ ใช้ Chrome นะคะ';
+      speak('เบราว์เซอร์นี้ไม่รองรับการพูดค่ะ แนะนำใช้ Google Chrome นะคะ');
+    }
+
+    async function handleCommand(cmd) {
+      if (cmd.includes('เครื่องดื่ม') || cmd.includes('น้ำ') || cmd.includes('น้ำดื่ม')) {
+        searchProducts('water', 'เครื่องดื่ม');
+      } else if (cmd.includes('ขนม') || cmd.includes('สแน็ก') || cmd.includes('ช็อกโกแลต') || cmd.includes('ขนมขบเคี้ยว')) {
+        searchProducts('snack', 'ขนม');
+      } else if (cmd.includes('ของใช้') || cmd.includes('ของใช้ในบ้าน') || cmd.includes('สบู่') || cmd.includes('แปรงสีฟัน')) {
+        searchProducts('household', 'ของใช้');
+      } else if (cmd.includes('โปรโมชั่น') || cmd.includes('ลด') || cmd.includes('ส่วนลด')) {
+        searchProducts('discount', 'โปรโมชั่น');
+      } else if (cmd.includes('เพิ่ม') || cmd.includes('ใส่ตะกร้า') || cmd.includes('เอาเข้า')) {
+        if (lastProducts.length > 0) {
+          cart.push(lastProducts[0]);
+          updateCart();
+          speak(`เพิ่ม ${lastProducts[0].title} ลงตะกร้าเรียบร้อยค่ะ ตอนนี้มี ${cart.length} รายการแล้ว อยากเพิ่มอีกหรือสรุปเลยดีคะ?`);
+        } else {
+          speak('ยังไม่มีสินค้าที่ค้นหา ลองพูดชื่อสินค้าหรือหมวดหมู่ก่อนนะคะ');
+        }
+      } else if (cmd.includes('สรุป') || cmd.includes('ตะกร้า') || cmd.includes('เท่าไหร่') || cmd.includes('รวม')) {
+        if (cart.length === 0) {
+          speak('ตะกร้าว่างเปล่าค่ะ มาหาสินค้ากันก่อนดีไหมคะ');
+        } else {
+          const total = cart.reduce((sum, item) => sum + (item.price || 0), 0);
+          let itemsText = cart.map(i => i.title).join(' และ ');
+          speak(`ตอนนี้ในตะกร้ามี ${cart.length} รายการ ได้แก่ ${itemsText} รวมทั้งหมด ${total} บาทค่ะ พร้อมสั่งเลยไหมคะ`);
+        }
+      } else if (cmd.includes('สั่งซื้อ') || cmd.includes('ซื้อเลย') || cmd.includes('ยืนยัน')) {
+        if (cart.length === 0) {
+          speak('ยังไม่มีของในตะกร้าค่ะ มาหาสินค้ากันก่อนดีไหมคะ');
+        } else {
+          speak('ยืนยันอีกครั้งนะคะ ต้องการสั่งซื้อจริง ๆ ใช่ไหมคะ ถ้าใช่พูดว่า ใช่ หรือ ตกลง ค่ะ');
+        }
+      } else if (cmd.includes('ใช่') || cmd.includes('ตกลง') || cmd.includes('ซื้อเลยอีกครั้ง')) {
+        if (cart.length > 0) {
+          speak('สั่งซื้อเรียบร้อยแล้วค่ะ สินค้าจะรีบส่งให้เลยนะคะ ขอบคุณที่ใช้ BlindBuy ค่ะ รักมากเลยนะคะ');
+          cart = [];
+          updateCart();
+        }
+      } else if (cmd.includes('ยกเลิก') || cmd.includes('ลบ') || cmd.includes('ล้างตะกร้า')) {
+        cart = [];
+        updateCart();
+        speak('ยกเลิกตะกร้าทั้งหมดเรียบร้อยแล้วค่ะ ไม่เป็นไรนะคะ เรามาเริ่มใหม่กันดีกว่า');
+      } else {
+        speak('ขอโทษค่ะ ยังไม่ค่อยเข้าใจ ลองพูดชื่อสินค้าหรือหมวดหมู่อีกครั้งได้ไหมคะ เช่น ขนม เครื่องดื่ม ของใช้');
+        searchProducts(cmd, cmd);
+      }
+    }
+
+    async function searchProducts(query, categoryName = 'สินค้า') {
+      try {
+        productsDiv.innerHTML = `<p>กำลังหา ${categoryName} ให้ค่ะ...</p>`;
+        const res = await fetch(`https://dummyjson.com/products/search?q=${encodeURIComponent(query)}&limit=6`);
+        const data = await res.json();
+
+        productsDiv.innerHTML = '';
+
+        if (!data.products || data.products.length === 0) {
+          productsDiv.innerHTML = '<p>ไม่พบสินค้าเลยค่ะ ลองพูดชื่ออื่นดูนะคะ</p>';
+          speak('ไม่พบสินค้าเลยค่ะ ลองพูดชื่ออื่นหรือหมวดหมู่อื่นดูนะคะ');
+          return;
+        }
+
+        lastProducts = data.products;
+
+        let spokenText = `พบ ${data.products.length} รายการ ${categoryName} นะคะ `;
+        data.products.forEach((p, i) => {
+          const card = document.createElement('div');
+          card.className = 'product';
+          card.innerHTML = `
+            <img src="${p.thumbnail}" alt="${p.title}">
+            <div class="product-info">
+              <h4>${p.title}</h4>
+              <p>ราคา ฿${p.price}</p>
+              <p>คะแนน ${p.rating} ดาว</p>
+            </div>
+          `;
+          productsDiv.appendChild(card);
+
+          if (i < 3) spokenText += `${p.title} ราคา ${p.price} บาท, `;
+        });
+
+        spokenText += 'พูดว่า "เพิ่ม" เพื่อใส่ลงตะกร้า หรือ "สรุปตะกร้า" เพื่อดูยอดรวมค่ะ';
+        speak(spokenText);
+      } catch (err) {
+        productsDiv.innerHTML = '<p>มีปัญหาการค้นหาค่ะ ลองใหม่นะคะ</p>';
+        speak('มีปัญหาการค้นหาค่ะ ลองพูดใหม่นะคะ');
+      }
+    }
+  </script>
+</body>
+</html>
